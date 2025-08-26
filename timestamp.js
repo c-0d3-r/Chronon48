@@ -9,15 +9,15 @@ const BASE64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 let lastTimestamp = 0;
 let sequence = 0;
 
-// Pre-calculated constants for performance
-const TIMESTAMP_36BIT_MOD = 68719476736; // 2^36 for modulo operation
-const SEQUENCE_SHIFT_MULTIPLIER = 4096; // 2^12
+// Pre-calculated constants for performance (42-bit timestamp + 6-bit sequence)
+const TIMESTAMP_42BIT_MOD = 4398046511104; // 2^42 for modulo operation (139.4 years)
+const SEQUENCE_SHIFT_MULTIPLIER = 64; // 2^6 (64 IDs per millisecond)
 const CHUNK_24BIT_MOD = 16777216; // 2^24 for splitting 48-bit value
 
 /**
  * High-performance 48-bit timestamp generator with Base64URL encoding
- * Uses Snowflake-inspired approach: 36-bit timestamp + 12-bit sequence counter
- * Guarantees uniqueness with up to 4096 IDs per millisecond
+ * Uses Snowflake-inspired approach: 42-bit timestamp + 6-bit sequence counter
+ * Time range: 139.4 years (until ~2109 AD), 64 unique IDs per millisecond
  * 
  * @returns {string} 8-character Base64URL encoded timestamp
  */
@@ -25,27 +25,31 @@ function generateTimestamp48() {
   // Get current time - Date.now() is fastest way to get millisecond precision
   const now = Date.now();
   
-  // Snowflake-inspired sequence management for uniqueness
+  // Advanced sequence management inspired by ULID/UUIDv7 for maximum uniqueness
   if (now === lastTimestamp) {
     // Same millisecond - increment sequence counter
-    sequence = (sequence + 1) & 0xFFF; // 12-bit mask (0-4095)
+    sequence = (sequence + 1) & 0x3F; // 6-bit mask (0-63)
     if (sequence === 0) {
-      // Sequence overflow - wait for next millisecond
-      while (Date.now() <= now) {
-        // Busy wait (very rare case)
-      }
-      return generateTimestamp48(); // Recursive call with new timestamp
+      // Sequence overflow - use random fallback for collision avoidance
+      // This approach inspired by ULID maintains uniqueness without predictable patterns
+      sequence = Math.floor(Math.random() * 64); // Random 0-63
+      // Ensure monotonic timestamp (never go backwards)
+      lastTimestamp = Math.max(now, lastTimestamp + 1);
     }
-  } else {
-    // New millisecond - reset sequence
+  } else if (now > lastTimestamp) {
+    // Normal case: new millisecond, reset sequence
     sequence = 0;
     lastTimestamp = now;
+  } else {
+    // Clock skew detected: current time is behind last timestamp
+    // Use random sequence and maintain monotonic guarantee
+    sequence = Math.floor(Math.random() * 64);
+    lastTimestamp = lastTimestamp + 1; // Increment to maintain monotonic order
   }
   
-  // Create 48-bit value: 36-bit timestamp + 12-bit sequence
-  // Use regular numbers - 48 bits fits safely in JavaScript's 53-bit integer precision
-  const timestamp36 = now % TIMESTAMP_36BIT_MOD; // 36-bit timestamp (modulo for safety)
-  const timestamp48 = (timestamp36 * SEQUENCE_SHIFT_MULTIPLIER) + sequence; // Fast multiplication instead of bit shifting
+  // Create 48-bit value: 42-bit timestamp + 6-bit sequence
+  // Use lastTimestamp (which may be artificially incremented) for uniqueness
+  const timestamp48 = (lastTimestamp * SEQUENCE_SHIFT_MULTIPLIER) + sequence; // Fast multiplication by 64
   
   // Ultra-fast Base64URL encoding - direct bit manipulation without buffer
   // Process the 48-bit number directly in two 24-bit chunks
