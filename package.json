@@ -1,0 +1,23 @@
+{
+  "name": "chronon48",
+  "version": "1.0.0",
+  "description": "High-performance 48-bit timestamp generator with Base64URL encoding",
+  "main": "timestamp.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test timestamp.test.js",
+    "benchmark": "node benchmark.js"
+  },
+  "keywords": [
+    "timestamp",
+    "uuid",
+    "base64url",
+    "performance",
+    "48bit"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
