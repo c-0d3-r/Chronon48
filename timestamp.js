@@ -1,7 +1,6 @@
 'use strict';
 
-// Pre-allocated buffer for maximum performance - reuse to avoid GC pressure
-const BUFFER = Buffer.allocUnsafe(6);
+// Buffer removed - we now do direct bit manipulation for even better performance
 
 // Base64URL alphabet lookup table for manual encoding (faster than Node.js built-in)
 const BASE64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -9,6 +8,11 @@ const BASE64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 // Snowflake-inspired sequence counter for uniqueness within same millisecond
 let lastTimestamp = 0;
 let sequence = 0;
+
+// Pre-calculated constants for performance
+const TIMESTAMP_36BIT_MOD = 68719476736; // 2^36 for modulo operation
+const SEQUENCE_SHIFT_MULTIPLIER = 4096; // 2^12
+const CHUNK_24BIT_MOD = 16777216; // 2^24 for splitting 48-bit value
 
 /**
  * High-performance 48-bit timestamp generator with Base64URL encoding
@@ -38,33 +42,31 @@ function generateTimestamp48() {
     lastTimestamp = now;
   }
   
-  // Create 48-bit value: 36-bit timestamp + 12-bit sequence  
-  // Use BigInt for proper large number handling
-  const timestamp36 = BigInt(now) & 0xFFFFFFFFFn; // 36-bit timestamp
-  const timestamp48 = Number((timestamp36 << 12n) | BigInt(sequence));
+  // Create 48-bit value: 36-bit timestamp + 12-bit sequence
+  // Use regular numbers - 48 bits fits safely in JavaScript's 53-bit integer precision
+  const timestamp36 = now % TIMESTAMP_36BIT_MOD; // 36-bit timestamp (modulo for safety)
+  const timestamp48 = (timestamp36 * SEQUENCE_SHIFT_MULTIPLIER) + sequence; // Fast multiplication instead of bit shifting
   
-  // Write directly to pre-allocated buffer - big-endian for consistent ordering
-  // Using writeUIntBE is faster than manual byte manipulation
-  BUFFER.writeUIntBE(timestamp48, 0, 6);
+  // Ultra-fast Base64URL encoding - direct bit manipulation without buffer
+  // Process the 48-bit number directly in two 24-bit chunks
   
-  // Manual Base64URL encoding for maximum performance
-  // Avoiding Node.js toString('base64url') to eliminate overhead
+  // Extract high 24 bits (upper portion of timestamp48)
+  const high24 = Math.floor(timestamp48 / CHUNK_24BIT_MOD); // Divide by 2^24
+  // Extract low 24 bits (lower portion of timestamp48)  
+  const low24 = timestamp48 % CHUNK_24BIT_MOD; // Modulo 2^24
+  
+  // Encode high 24 bits -> 4 Base64URL chars
   let result = '';
+  result += BASE64URL_CHARS[(high24 >>> 18) & 0x3F];
+  result += BASE64URL_CHARS[(high24 >>> 12) & 0x3F];
+  result += BASE64URL_CHARS[(high24 >>> 6) & 0x3F];
+  result += BASE64URL_CHARS[high24 & 0x3F];
   
-  // Process 3 bytes at a time -> 4 Base64URL chars
-  // First chunk: bytes 0-2
-  const chunk1 = (BUFFER[0] << 16) | (BUFFER[1] << 8) | BUFFER[2];
-  result += BASE64URL_CHARS[(chunk1 >>> 18) & 0x3F];
-  result += BASE64URL_CHARS[(chunk1 >>> 12) & 0x3F];
-  result += BASE64URL_CHARS[(chunk1 >>> 6) & 0x3F];
-  result += BASE64URL_CHARS[chunk1 & 0x3F];
-  
-  // Second chunk: bytes 3-5
-  const chunk2 = (BUFFER[3] << 16) | (BUFFER[4] << 8) | BUFFER[5];
-  result += BASE64URL_CHARS[(chunk2 >>> 18) & 0x3F];
-  result += BASE64URL_CHARS[(chunk2 >>> 12) & 0x3F];
-  result += BASE64URL_CHARS[(chunk2 >>> 6) & 0x3F];
-  result += BASE64URL_CHARS[chunk2 & 0x3F];
+  // Encode low 24 bits -> 4 Base64URL chars
+  result += BASE64URL_CHARS[(low24 >>> 18) & 0x3F];
+  result += BASE64URL_CHARS[(low24 >>> 12) & 0x3F];
+  result += BASE64URL_CHARS[(low24 >>> 6) & 0x3F];
+  result += BASE64URL_CHARS[low24 & 0x3F];
   
   return result;
 }

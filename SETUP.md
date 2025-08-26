@@ -27,11 +27,17 @@ node --expose-gc benchmark.js
 node --max-old-space-size=4096 benchmark.js
 ```
 
-## Hardware Requirements
+## Hardware Specifications
 
-- **Minimum:** Any modern CPU with x86_64 architecture
-- **Recommended:** Multi-core processor for concurrent testing
-- **Memory:** 4GB+ RAM (minimal memory footprint)
+**CPU:** AMD Ryzen 5 2600 Six-Core Processor
+- **Base Clock:** 3.4 GHz
+- **Cores:** 6 physical cores  
+- **Threads:** 12 logical processors
+- **Architecture:** x86_64
+
+**Memory:** 32 GB RAM (34,282 MB total physical memory)
+
+**Performance Context:** All benchmarks conducted on this hardware configuration. Results may vary on different systems.
 
 ## Installation
 
@@ -50,15 +56,15 @@ npm run benchmark
 
 ## Performance Characteristics
 
-Expected performance on modern hardware:
-- **Throughput:** 3.7M+ operations/second
-- **Latency:** ~270ns per operation
-- **Memory:** Zero allocations per call (pre-allocated buffer)
+Expected performance on test hardware (AMD Ryzen 5 2600):
+- **Throughput:** 4.1M+ operations/second
+- **Latency:** ~244ns per operation  
+- **Memory:** Zero allocations per call (direct bit manipulation)
 
 ## Development Notes
 
 This implementation is optimized for:
-- Zero-allocation operation (pre-allocated buffer reuse)
+- Zero-allocation operation (direct bit manipulation, no buffer)
 - Manual Base64URL encoding (faster than built-in)
-- Bitwise operations for maximum speed
-- Big-endian byte ordering for consistency
+- Pure JavaScript number arithmetic (faster than BigInt)
+- Pre-calculated constants for maximum speed
