@@ -14,12 +14,8 @@ describe('generateTimestamp48', () => {
     assert.match(timestamp, /^[A-Za-z0-9\-_]{8}$/);
   });
 
-  test('generates increasing timestamps over time', async () => {
+  test('generates increasing timestamps over time', () => {
     const timestamp1 = generateTimestamp48();
-    
-    // Wait 2ms to ensure timestamp difference
-    // await new Promise(resolve => setTimeout(resolve, 2));
-    
     const timestamp2 = generateTimestamp48();
     assert.notStrictEqual(timestamp1, timestamp2);
     
